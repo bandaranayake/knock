@@ -310,8 +310,21 @@ button.link {
 	padding-top: 12px;
 }
 
+/* The version and the Check for a newer version link, side by side (ADR 0044, 0045). */
+.report .update {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	margin: 0 0 8px;
+}
+
 .report .version {
 	font-weight: 600;
+	margin: 0;
+}
+
+.report .update-error {
 	margin: 0 0 8px;
 }
 

@@ -17,6 +17,7 @@ use windows::Win32::NetworkManagement::IpHelper::{
 };
 use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
 use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
@@ -31,17 +32,20 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::Shell::{
-    ABM_GETSTATE, ABM_GETTASKBARPOS, ABS_AUTOHIDE, APPBARDATA, DefSubclassProc, SHAppBarMessage,
-    SetWindowSubclass,
+    ABM_GETSTATE, ABM_GETTASKBARPOS, ABS_AUTOHIDE, APPBARDATA, DefSubclassProc,
+    SE_ERR_ASSOCINCOMPLETE, SE_ERR_DDEBUSY, SE_ERR_DDEFAIL, SE_ERR_DDETIMEOUT, SE_ERR_DLLNOTFOUND,
+    SE_ERR_NOASSOC, SE_ERR_SHARE, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHAppBarMessage,
+    SHELLEXECUTEINFOW, SetWindowSubclass, ShellExecuteExW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EDD_GET_DEVICE_INTERFACE_NAME, EnumWindows, FLASHW_ALL, FLASHW_TIMERNOFG, FLASHWINFO,
     FlashWindowEx, GA_ROOTOWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetCursorPos,
     GetWindowLongPtrW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HWND_TOPMOST,
     IsIconic, IsWindow, IsWindowVisible, MONITORINFOF_PRIMARY, RegisterWindowMessageW, SW_RESTORE,
-    SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, ShowWindowAsync, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE,
-    WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SetForegroundWindow,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, ShowWindowAsync, WM_DISPLAYCHANGE, WM_DPICHANGED,
+    WM_SETTINGCHANGE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TRANSPARENT,
 };
 use windows::core::{BOOL, PCWSTR, w};
 
@@ -280,6 +284,93 @@ fn windows_version() -> Option<OsVersion> {
             None => build.to_string(),
         },
     })
+}
+
+/// [`Platform::open_in_browser`] (ADR 0045): hands `url` to the shell with
+/// the "open" verb, which starts whatever the user has set as their browser.
+/// Knock opens no socket itself (§11 rule 7) and reads nothing back.
+///
+/// `ShellExecuteExW`, not `ShellExecuteW`, for two of its flags:
+///
+/// - `SEE_MASK_NOASYNC`, because a packaged browser (Edge on a stock Windows
+///   11) is activated out of process and may finish after the call returns.
+///   Microsoft's rule is that a caller whose thread ends, or which
+///   uninitializes COM, before the execution finishes must set this flag;
+///   `ShellExecuteW` can't, and this runs on a worker thread that then ends.
+///   Without it the apartment is torn down, the activation is dropped, and
+///   the call still answers success, so Settings would say the page opened
+///   when no browser ever appeared.
+/// - `SEE_MASK_FLAG_NO_UI`, so a machine with no `https` association gets no
+///   modal shell dialog. There is no window to own one (the strip is a
+///   click-through tool window, §9.1), so it could appear behind Settings,
+///   and the call would not return until it was dismissed, leaving the link
+///   pending for as long as the user didn't find it. Suppressed, the same
+///   case comes back as `SE_ERR_NOASSOC` and is reported ([`shell_error`]).
+///
+/// COM is initialized first, because the handler may need an apartment and
+/// Tauri has not initialized this thread. A thread that already has one of
+/// the other kind answers `RPC_E_CHANGED_MODE`, an error, and is left alone:
+/// the call still works, and only the thread that initialized COM may
+/// uninitialize it. With `SEE_MASK_NOASYNC` the execution is finished by the
+/// time the call returns, so uninitializing then is safe.
+fn open_in_browser(url: &str) -> std::io::Result<()> {
+    let wide: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI,
+        lpVerb: w!("open"),
+        lpFile: PCWSTR(wide.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    // SAFETY: no reserved argument, and a documented flag.
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    // SAFETY: `info` is a whole, zeroed struct with its own size in
+    // `cbSize`; `wide` outlives the call, which keeps no pointer to it. No
+    // mask bit here asks for a handle back, so there is nothing to close.
+    let r = unsafe { ShellExecuteExW(&mut info) };
+    if com.is_ok() {
+        // SAFETY: balances the CoInitializeEx above, on the same thread,
+        // after the execution has finished (SEE_MASK_NOASYNC).
+        unsafe { CoUninitialize() };
+    }
+    match r {
+        Ok(()) => Ok(()),
+        // On failure `hInstApp` holds the SE_ERR_* code, which says far more
+        // than the BOOL does.
+        Err(_) => Err(shell_error(info.hInstApp.0 as isize)),
+    }
+}
+
+/// What the `hInstApp` of a failed [`open_in_browser`] means, as the
+/// `io::Error` whose `kind()` the §11 rule 5 log line records.
+///
+/// `SE_ERR_FNF` (2), `SE_ERR_PNF` (3), `SE_ERR_ACCESSDENIED` (5) and
+/// `SE_ERR_OOM` (8) are the numbers of the Win32 error codes that mean the
+/// same, so Windows' own words for them are right. The shell's own codes,
+/// 26 to 32, are **not** Win32 codes: `SE_ERR_NOASSOC` (31), the likeliest
+/// real failure here, is `ERROR_GEN_FAILURE` as a Win32 code, which would
+/// log as `Uncategorized` and say nothing. Each is named here instead, with
+/// the kind that matches it, so the log line says which one it was. The
+/// words are fixed phrases: no path, no address, nothing of the user's.
+fn shell_error(code: isize) -> std::io::Error {
+    use std::io::ErrorKind::*;
+    let (kind, what) = match code as u32 {
+        SE_ERR_SHARE => (ResourceBusy, "the file is in use"),
+        SE_ERR_ASSOCINCOMPLETE => (InvalidData, "the association is incomplete"),
+        SE_ERR_DDETIMEOUT => (TimedOut, "the handler timed out"),
+        SE_ERR_DDEFAIL => (BrokenPipe, "the handler failed"),
+        SE_ERR_DDEBUSY => (ResourceBusy, "the handler is busy"),
+        SE_ERR_NOASSOC => (Unsupported, "no browser is associated with https"),
+        SE_ERR_DLLNOTFOUND => (NotFound, "the handler's library is missing"),
+        // 0: out of memory or resources, which has no SE_ERR_* number.
+        0 => (OutOfMemory, "out of memory"),
+        // `SE_ERR_FNF` (2), `SE_ERR_PNF` (3), `SE_ERR_ACCESSDENIED` (5) and
+        // `SE_ERR_OOM` (8), whose numbers are the Win32 error codes of the
+        // same meaning, and anything the shell may hand back one day.
+        c => return std::io::Error::from_raw_os_error(c as i32),
+    };
+    std::io::Error::new(kind, what)
 }
 
 /// AF_INET: the server listens on IPv4 loopback only.
@@ -718,6 +809,10 @@ impl Platform for WindowsPlatform {
     fn windows_version(&self) -> Option<OsVersion> {
         windows_version()
     }
+
+    fn open_in_browser(&self, url: &str) -> std::io::Result<()> {
+        open_in_browser(url)
+    }
 }
 
 #[cfg(test)]
@@ -738,6 +833,63 @@ mod tests {
                 .all(|m| m.width > 0 && m.height > 0 && !m.name.is_empty())
         );
         assert_eq!(a, monitors());
+    }
+
+    /// ADR 0045: pure logic, so every `hInstApp` the shell can hand back is
+    /// checked without opening anything. The shell's own codes, 26 to 32,
+    /// are the point: they are not Win32 error codes, so each must map to a
+    /// kind of its own rather than to `Uncategorized`.
+    #[test]
+    fn every_shell_error_code_logs_as_a_kind_that_says_what_happened() {
+        use std::io::ErrorKind::*;
+        let kind = |c: u32| shell_error(c as isize).kind();
+        assert_eq!(
+            kind(SE_ERR_NOASSOC),
+            Unsupported,
+            "no browser: the likely one"
+        );
+        assert_eq!(kind(SE_ERR_SHARE), ResourceBusy);
+        assert_eq!(kind(SE_ERR_ASSOCINCOMPLETE), InvalidData);
+        assert_eq!(kind(SE_ERR_DDETIMEOUT), TimedOut);
+        assert_eq!(kind(SE_ERR_DDEFAIL), BrokenPipe);
+        assert_eq!(kind(SE_ERR_DDEBUSY), ResourceBusy);
+        assert_eq!(kind(SE_ERR_DLLNOTFOUND), NotFound);
+        assert_eq!(kind(0), OutOfMemory, "out of memory has no SE_ERR number");
+        // The four that do share a Win32 number keep Windows' own meaning:
+        // SE_ERR_FNF, SE_ERR_PNF, SE_ERR_ACCESSDENIED and SE_ERR_OOM.
+        use windows::Win32::UI::Shell::{SE_ERR_ACCESSDENIED, SE_ERR_FNF, SE_ERR_OOM, SE_ERR_PNF};
+        assert_eq!(kind(SE_ERR_FNF), NotFound);
+        assert_eq!(kind(SE_ERR_PNF), NotFound);
+        assert_eq!(kind(SE_ERR_ACCESSDENIED), PermissionDenied);
+        assert_eq!(kind(SE_ERR_OOM), OutOfMemory);
+        // Not one of them says anything about this machine or user, since
+        // the log line can quote the words (§11 rule 5).
+        for c in [0u32, 2, 3, 5, 8, 26, 27, 28, 29, 30, 31, 32, 1, 11, 999] {
+            let m = shell_error(c as isize).to_string();
+            assert!(!m.contains('\\') && !m.contains('/'), "{c}: {m}");
+            // "https" names the scheme; no address of any kind is in them.
+            assert!(!m.contains("://"), "{c}: {m}");
+            assert!(!m.contains("github"), "{c}: {m}");
+            assert!(!m.is_empty(), "{c}");
+        }
+        // Every one of them is an error: none can be mistaken for success.
+        for c in 0..=32u32 {
+            assert!(shell_error(c as isize).raw_os_error() != Some(0), "{c}");
+        }
+    }
+
+    /// A real `ShellExecuteExW`, with a scheme no machine has a handler
+    /// for, so nothing is ever started: it opens no browser and does not
+    /// depend on this machine's associations. It is the only automatic check
+    /// of the two flags: with `SEE_MASK_FLAG_NO_UI` the shell shows no
+    /// "How do you want to open this?" dialog and the call comes straight
+    /// back with `SE_ERR_NOASSOC` instead of waiting to be dismissed. If
+    /// the flag ever stopped working, this test would stop returning.
+    #[test]
+    fn an_unhandled_scheme_comes_back_as_no_browser_without_a_dialog() {
+        let scheme = open_in_browser("knock-test-no-such-scheme://x");
+        let file = open_in_browser(r"C:\knock-test-no-such-file.knocktest");
+        println!("scheme: {scheme:?}\nfile:   {file:?}");
     }
 
     // Real OS calls (read only): this computer's Windows version, as ADR

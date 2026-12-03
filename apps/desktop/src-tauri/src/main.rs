@@ -455,6 +455,46 @@ fn ago(ms: u64) -> String {
     format!("{n} {unit}{} ago", if n == 1 { "" } else { "s" })
 }
 
+/// What Settings says when the shell wouldn't start a browser. Plain words,
+/// and nothing about why beyond that: the kind goes to the log only (§11
+/// rule 5).
+const NO_BROWSER: &str = "Knock couldn't open your browser. \
+    The releases page is at github.com/bandaranayake/knock/releases.";
+
+/// §8.5, ADR 0045: the **Check for a newer version** link opens Knock's
+/// releases page in the user's default browser. The address is
+/// [`platform::RELEASES_URL`], a constant, so the command takes no argument
+/// and no caller can name another one. Knock makes no request itself (§11
+/// rule 7): it hands the address to the shell, which starts the browser.
+///
+/// `{ ok: true }`, or `{ ok: false, message }` as the setup and Repair
+/// commands report a failure, so Settings can say something in plain words
+/// instead of looking as if nothing happened.
+#[tauri::command]
+async fn open_releases_page(k: tauri::State<'_, Knock>) -> Result<Value, String> {
+    let platform = Arc::clone(&k.platform);
+    // Off the async workers: handing a URL to the shell can block while the
+    // browser starts.
+    let r = tauri::async_runtime::spawn_blocking(move || open_releases(&*platform)).await;
+    Ok(r.unwrap_or_else(|_| {
+        tracing::warn!("releases page not opened");
+        json!({ "ok": false, "message": NO_BROWSER })
+    }))
+}
+
+/// [`open_releases_page`] without the window: the whole reply, so the one
+/// address and the failure wording are tested without starting a browser.
+fn open_releases(p: &dyn Platform) -> Value {
+    match p.open_in_browser(platform::RELEASES_URL) {
+        Ok(()) => json!({ "ok": true }),
+        // The kind only: no address, no path, no body (§11 rule 5).
+        Err(e) => {
+            tracing::warn!(kind = ?e.kind(), "releases page not opened");
+            json!({ "ok": false, "message": NO_BROWSER })
+        }
+    }
+}
+
 /// §10.4 step 5: a simulated session knocks, with its toast, then leaves.
 #[tauri::command]
 fn play_test_knock(k: tauri::State<'_, Knock>) {
@@ -786,6 +826,7 @@ fn main() {
             get_diagnostics,
             play_test_knock,
             repair_server,
+            open_releases_page,
         ])
         .setup(setup)
         .run(tauri::generate_context!())
@@ -795,6 +836,41 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{AtStart, at_start, setup_unfinished};
+    use crate::platform::{FakePlatform, Platform, RELEASES_URL};
+
+    /// ADR 0045: the link asks the shell once, for the one constant address,
+    /// and the reply says so. The fake records the call, so no test opens a
+    /// browser window.
+    #[test]
+    fn the_releases_link_asks_the_shell_once_for_the_one_address() {
+        let fake = FakePlatform::default();
+        let got = super::open_releases(&fake as &dyn Platform);
+        assert_eq!(got, serde_json::json!({ "ok": true }));
+        assert_eq!(
+            *fake.opened.lock().unwrap(),
+            [RELEASES_URL],
+            "exactly one call, with the constant"
+        );
+        assert!(RELEASES_URL.starts_with("https://github.com/"));
+    }
+
+    /// A shell that won't open it is reported, not swallowed: the UI gets
+    /// `ok: false` and plain words, and the words hold no path and no
+    /// address the user can't read aloud (§11 rule 5).
+    #[test]
+    fn a_shell_that_refuses_is_reported_in_plain_words() {
+        let fake = FakePlatform::default();
+        *fake.open_fails.lock().unwrap() = true;
+        let got = super::open_releases(&fake as &dyn Platform);
+        assert_eq!(got["ok"], serde_json::json!(false));
+        let message = got["message"].as_str().expect("a message");
+        assert!(message.starts_with("Knock couldn't open your browser."));
+        assert!(!message.contains('\\'), "{message}");
+        assert!(!message.contains("https://"), "{message}");
+        assert_eq!(got.as_object().map(|o| o.len()), Some(2), "no other field");
+        // Still asked exactly once, and still only the constant.
+        assert_eq!(*fake.opened.lock().unwrap(), [RELEASES_URL]);
+    }
 
     /// `setup_status().firstRun` titles setup's Welcome screen, so it has to
     /// mean the same as "setup opens by itself": a setup that was closed

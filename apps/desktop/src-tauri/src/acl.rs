@@ -217,7 +217,11 @@ fn each_window_is_granted_exactly_what_its_ui_invokes() {
         let settings_only = command.starts_with("setup_")
             || matches!(
                 command.as_str(),
-                "run_health_check" | "get_diagnostics" | "repair_server" | "play_test_knock"
+                "run_health_check"
+                    | "get_diagnostics"
+                    | "repair_server"
+                    | "play_test_knock"
+                    | "open_releases_page"
             );
         assert!(
             !(settings_only && strip.allowed.contains(&allow(command))),

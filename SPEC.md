@@ -64,7 +64,7 @@ Animals are a skin over this status model. Every state MUST also be readable as 
 | Agent messages    | Never shown, never stored, never logged                                                                                      |
 | License           | MIT, public GitHub repository                                                                                                |
 | Distribution      | GitHub Releases, downloaded and installed by the user. No auto-updater (ADR 0044)                                            |
-| Installer signing | Unsigned for now                                                                                                             |
+| Installer signing | Unsigned, v1.0 included (ADR 0046)                                                                                           |
 | Team              | Lead (main Claude Code session) plus two subagents: `core-windows` and `ui`. The user tests manually (§16)                   |
 
 ## 4. Glossary
@@ -397,6 +397,7 @@ The adapter MUST read only the allow-listed fields (`session_id`, `cwd`, `hook_e
 | `run_health_check()`                          | Returns the checks and their results in plain language                                  |
 | `play_test_knock()`                           | Runs a simulated knock so the user sees what it looks like                              |
 | `get_diagnostics()`                           | Returns `{ version, text }`: the version for Settings, and the text **Copy diagnostics** copies (§11 rule 8, ADR 0038) |
+| `open_releases_page()`                        | Opens Knock's GitHub releases page in the user's default browser (ADR 0045) |
 
 Names are the initial contract; changing them requires an ADR.
 
@@ -553,6 +554,7 @@ Windows limits which apps may bring another window to the front.
 | Launch at sign-in | Only if the user agreed in setup or Settings. Turning it on clears a Task Manager "disabled" mark; turning it off removes any `Run\Knock` value that starts Knock's app, from any folder, and leaves others alone (ADR 0025). While it is on, Knock rewrites its entry at start if the entry is missing or stale (ADR 0027) |
 | Install           | Per-user NSIS installer; never requires administrator rights. Uninstall removes `Run\Knock` and leaves the Task Manager mark (ADR 0028)                                                                          |
 | Firewall          | Must not trigger a firewall prompt (**VERIFY V-11**)                                                                                                                                                             |
+| Open a link       | Hand a fixed URL to the shell so it opens in the user's browser, for the **Check for a newer version** link. Knock makes no request itself (§11 rule 7, ADR 0045)                                                  |
 
 ## 10. Experience requirements
 
