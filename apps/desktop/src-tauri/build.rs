@@ -19,6 +19,7 @@ const COMMANDS: &[&str] = &[
     "get_diagnostics",
     "play_test_knock",
     "repair_server",
+    "open_releases_page",
 ];
 
 fn main() {

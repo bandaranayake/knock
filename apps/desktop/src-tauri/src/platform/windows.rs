@@ -17,6 +17,7 @@ use windows::Win32::NetworkManagement::IpHelper::{
 };
 use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
 use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle};
+use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
@@ -32,16 +33,17 @@ use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::Shell::{
     ABM_GETSTATE, ABM_GETTASKBARPOS, ABS_AUTOHIDE, APPBARDATA, DefSubclassProc, SHAppBarMessage,
-    SetWindowSubclass,
+    SetWindowSubclass, ShellExecuteW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EDD_GET_DEVICE_INTERFACE_NAME, EnumWindows, FLASHW_ALL, FLASHW_TIMERNOFG, FLASHWINFO,
     FlashWindowEx, GA_ROOTOWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetCursorPos,
     GetWindowLongPtrW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, HWND_TOPMOST,
     IsIconic, IsWindow, IsWindowVisible, MONITORINFOF_PRIMARY, RegisterWindowMessageW, SW_RESTORE,
-    SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, ShowWindowAsync, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE,
-    WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+    SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_FRAMECHANGED, SWP_NOACTIVATE, SetForegroundWindow,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, ShowWindowAsync, WM_DISPLAYCHANGE, WM_DPICHANGED,
+    WM_SETTINGCHANGE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TRANSPARENT,
 };
 use windows::core::{BOOL, PCWSTR, w};
 
@@ -280,6 +282,49 @@ fn windows_version() -> Option<OsVersion> {
             None => build.to_string(),
         },
     })
+}
+
+/// [`Platform::open_in_browser`] (ADR 0045): hands `url` to the shell with
+/// the "open" verb, which starts whatever the user has set as their browser.
+/// Knock opens no socket itself (§11 rule 7) and reads nothing back.
+///
+/// COM is initialized first, because `ShellExecuteW` can hand the work to a
+/// Shell extension that needs an apartment, and this runs on a worker thread
+/// that Tauri has not initialized. A thread that already has one of the
+/// other kind answers `RPC_E_CHANGED_MODE`, an error, and is left alone:
+/// the call still works, and only the thread that initialized COM may
+/// uninitialize it.
+fn open_in_browser(url: &str) -> std::io::Result<()> {
+    let wide: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: no reserved argument, and a documented flag.
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    // SAFETY: both strings are NUL-terminated and live for the whole call;
+    // the returned value is not a handle and must not be freed.
+    let r = unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            PCWSTR(wide.as_ptr()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    let code = r.0 as isize;
+    if com.is_ok() {
+        // SAFETY: balances the CoInitializeEx above, on the same thread,
+        // after the last call that could need the apartment.
+        unsafe { CoUninitialize() };
+    }
+    // Success is any value above 32. The rest are the SE_ERR_* codes, whose
+    // numbers are the matching Win32 error codes (2 nothing to open it with,
+    // 5 refused, 31 no program associated), so the kind is meaningful. 0 is
+    // out of memory, which has no code of its own.
+    match code {
+        c if c > 32 => Ok(()),
+        0 => Err(std::io::Error::from(std::io::ErrorKind::OutOfMemory)),
+        c => Err(std::io::Error::from_raw_os_error(c as i32)),
+    }
 }
 
 /// AF_INET: the server listens on IPv4 loopback only.
@@ -717,6 +762,10 @@ impl Platform for WindowsPlatform {
 
     fn windows_version(&self) -> Option<OsVersion> {
         windows_version()
+    }
+
+    fn open_in_browser(&self, url: &str) -> std::io::Result<()> {
+        open_in_browser(url)
     }
 }
 
