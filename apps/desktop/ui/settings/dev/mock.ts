@@ -17,6 +17,7 @@
 //   knock=fail              play_test_knock rejects
 //   empty=1                 the settings file doesn't exist yet, so there is no backup
 //   diag=fail               get_diagnostics rejects, so Settings shows no version
+//   releases=fail           open_releases_page can't start a browser
 // Every call is logged under the page and kept in `window.__calls`.
 import type { Settings } from "../../overlay/bridge";
 import type { Check, Monitor } from "../core";
@@ -276,6 +277,16 @@ const commands: Record<string, (args: Record<string, unknown>) => unknown> = {
 			throw "Knock couldn't gather the details just now.";
 		return { version: VERSION, text: diagnosticsText() };
 	},
+	// ADR 0045: no argument, and the mock opens nothing — the real core hands its own
+	// address to Windows. The failure message is worded as `NO_BROWSER` in the core.
+	open_releases_page: () =>
+		q.get("releases") === "fail"
+			? {
+					ok: false,
+					message:
+						"Knock couldn't open your browser. The releases page is at github.com/bandaranayake/knock/releases.",
+				}
+			: { ok: true },
 	play_test_knock: () => {
 		if (q.get("knock") === "fail") throw "The strip isn't showing.";
 	},
