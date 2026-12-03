@@ -37,8 +37,9 @@ Next:
 Dependencies added: none
 Clarifications: none
 - The **Setup report** issue form was removed (user, 2026-12-03), with its README link. It existed to give Gate G2 its evidence, and G2 passed on 2026-11-17. ADR 0035, which created it, records the retirement. **Bug report** is now the only issue form.
+- Blank issues turned **on** (user, 2026-12-03). With Setup report gone, **Bug report** was the only way to open an issue, so a question or a suggestion had to be filed as a bug. `config.yml` says why.
 Open questions for the user:
-- `.github/ISSUE_TEMPLATE/config.yml` sets `blank_issues_enabled: false`. With Setup report gone, **Bug report** is the only way to open an issue, so someone with a question or a suggestion has to file it as a bug. Turning blank issues on would give them somewhere to go. The lead changed nothing, because it was not asked for.
+- none
 
 ## 2026-12-03 (later): Phase 6 cut down to one feature
 Done:

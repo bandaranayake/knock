@@ -1,1 +1,3 @@
-blank_issues_enabled: false
+# Bug report is the only form (ADR 0035's Setup report was retired at v1.0),
+# so blank issues stay on: questions and suggestions need somewhere to go.
+blank_issues_enabled: true
