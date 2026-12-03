@@ -31,8 +31,18 @@ Done:
   - **(3) The `SE_ERR_*` comment is wrong** for codes 26-32, so the most likely real failure (`SE_ERR_NOASSOC`, no browser associated) logs as `Uncategorized`. Sent back.
   - (4) §9.7 had no row for the new platform service. Added by the lead.
   - (5) `docs/PROGRESS.md` and ADR 0013 were out of date. Done here.
+- Brief 6.1a done (f3a7882): all three findings fixed. `ShellExecuteExW` with `SEE_MASK_NOASYNC` so tearing down the apartment cannot drop an activation a packaged browser completes out of process; `SEE_MASK_FLAG_NO_UI` so a machine with no `https` association returns a code instead of a modal dialog that would leave Settings pending forever; and each shell-specific `SE_ERR_*` code mapped to a kind that means something.
+- Brief 6.2 done (156f1e9): the **Check for a newer version** link in Settings, beside the version. The UI invokes the command by a plain literal so `acl.rs` can see it, supplies no URL, and never fails silently.
+  - Accepted deviation from the brief: when the browser cannot be opened, the core's message shows the address as plain, unclickable text ("The releases page is at github.com/bandaranayake/knock/releases"). The brief said not to display a URL; the lead kept it, because it is the one useful thing to say when opening fails and it is the core's own constant.
+  - Both agents were stopped by the user mid-flight. Both had finished their code, so the lead verified and committed the work rather than restarting it.
+- Dependency advisories (8944a2a): the user updated `url`, `form_urlencoded` and `pin-project-lite`. `cargo deny` still failed on **RUSTSEC-2026-0594** in `cookie`, which arrives through Tauri itself. It affects only applications that `fork()` and then add private cookies, so it cannot reach Knock (Windows-only, no cookies anywhere in its code), but `cookie` 0.18.3 fixes it, so the lead took the update rather than writing an exemption. `cargo deny check`: advisories, bans, licenses and sources all ok.
+- Brief 6.3 done (78afb7b): **19 overlay baselines had drifted again**, two weeks after the last time, from another Edge update. The overlay and `art/` are untouched on this branch, so it was not Knock's doing.
+  - `ui` confirmed each of the 19 before anything was regenerated, per ADR 0040: no image changed size, and every diff was speckle on outlines, badge rings, chip corner radii and glyph edges, with no changed text, layout, pose, badge or chip. Each was then run twice more to catch instability; none flaked.
+  - The drift is concentrated on circular strokes rather than glyphs, which is what a rasterizer change to curve anti-aliasing looks like. The spread was 11 to 118 pixels, not the uniform ~19 the lead first reported; `icons` is the outlier because it holds 72 separate renders.
+  - This is the second drift in a fortnight. It is the cost ADR 0040 accepted, and the reason the visual tests are not a CI gate.
+- **Lead's full run:** `pnpm check` passes (164 desktop, 30 restore, 44 engine, 144 Vitest), `pnpm test:visual` 229 passed 0 failed, `pnpm art:check` passes, `cargo deny check` all ok.
 Next:
-- Brief 6.1a (the three fixes) and brief 6.2 (`ui`, the Settings link), then merge `phase-6/update-link`.
+- Merge `phase-6/update-link` into `develop`.
 - The user publishes v0.9.0 whenever convenient; it is built, tested and independent of this work.
 - Then **Gate G3**: two weeks of dogfooding with zero missed Needs-you events, and a clean install on a fresh Windows 11 machine. Then v1.0.
 Dependencies added: none (the `windows` crate gained a feature, not a dependency)
