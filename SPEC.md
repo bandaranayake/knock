@@ -554,6 +554,7 @@ Windows limits which apps may bring another window to the front.
 | Launch at sign-in | Only if the user agreed in setup or Settings. Turning it on clears a Task Manager "disabled" mark; turning it off removes any `Run\Knock` value that starts Knock's app, from any folder, and leaves others alone (ADR 0025). While it is on, Knock rewrites its entry at start if the entry is missing or stale (ADR 0027) |
 | Install           | Per-user NSIS installer; never requires administrator rights. Uninstall removes `Run\Knock` and leaves the Task Manager mark (ADR 0028)                                                                          |
 | Firewall          | Must not trigger a firewall prompt (**VERIFY V-11**)                                                                                                                                                             |
+| Open a link       | Hand a fixed URL to the shell so it opens in the user's browser, for the **Check for a newer version** link. Knock makes no request itself (§11 rule 7, ADR 0045)                                                  |
 
 ## 10. Experience requirements
 

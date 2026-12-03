@@ -23,7 +23,7 @@
 
 ## Consequences
 
-- `core-windows` removes the Phase 0 diagnostics from `focus_window`: the UIA fallback, `AllowSetForegroundWindow`, the `KNOCK_NO_UIA` switch, the 200 ms foreground poll, and the per-attempt log fields. It also drops the `Win32_System_Com` and `Win32_UI_Accessibility` features.
+- `core-windows` removes the Phase 0 diagnostics from `focus_window`: the UIA fallback, `AllowSetForegroundWindow`, the `KNOCK_NO_UIA` switch, the 200 ms foreground poll, and the per-attempt log fields. It also drops the `Win32_System_Com` and `Win32_UI_Accessibility` features. *(Update, 2026-12-03: `Win32_System_Com` is back, for the `ShellExecute` call that opens the releases page, ADR 0045. `Win32_UI_Accessibility` stays dropped, and nothing here about focus changes.)*
 - SPEC.md §9.6: "Phase 0 MUST find a supported way… (**VERIFY V-9**)" becomes "Call `SetForegroundWindow` from the click, restoring a minimized target; if it fails, flash the taskbar button (ADR 0013)."
 - **Risk:** this was tested on one machine. The Spike C agent saw that this machine's runtime foreground-lock timeout differs from its registry value, and other machines may be stricter. The G2 tester round (§14) checks jumping on testers' machines. If it fails there, the flash fallback still applies, and this ADR is revisited.
 
