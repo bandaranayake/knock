@@ -64,7 +64,7 @@ Animals are a skin over this status model. Every state MUST also be readable as 
 | Agent messages    | Never shown, never stored, never logged                                                                                      |
 | License           | MIT, public GitHub repository                                                                                                |
 | Distribution      | GitHub Releases, downloaded and installed by the user. No auto-updater (ADR 0044)                                            |
-| Installer signing | Unsigned for now                                                                                                             |
+| Installer signing | Unsigned, v1.0 included (ADR 0046)                                                                                           |
 | Team              | Lead (main Claude Code session) plus two subagents: `core-windows` and `ui`. The user tests manually (§16)                   |
 
 ## 4. Glossary

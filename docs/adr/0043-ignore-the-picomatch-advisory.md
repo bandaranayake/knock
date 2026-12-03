@@ -1,6 +1,6 @@
 # 0043: Ignore the picomatch advisory until a fix exists
 
-- **Status:** Approved by user on 2026-11-18
+- **Status:** Approved by user on 2026-11-18; **the ignore was removed on 2026-12-03**, no longer needed (see Evidence)
 - **Date:** 2026-11-18
 - **Spec sections:** §11 (rule 10), §13.2, §13.4
 - **VERIFY item:** none
@@ -40,3 +40,9 @@ The user chose on 2026-11-18: ignore this one advisory, by id, until a fixed pic
 ## Evidence
 
 `pnpm audit` on `develop` at 2026-11-18: one high finding, GHSA-fc5q-39xc-vjpf, 12 paths, all under `apps__desktop__ui>vite`. `npm view picomatch version` → `4.0.7`; `npm view picomatch@4.0.8 version` → 404. `grep -rl picomatch apps/desktop/ui/dist` → no match. `pnpm` 11.5.3.
+
+## Update, 2026-12-03
+
+Checked before the v1.0 release, as this ADR asked. `pnpm audit` reports **no known vulnerabilities at all**, with the ignore entry removed: the advisory no longer fires against the installed tree. The `auditConfig` block is gone from `pnpm-workspace.yaml`, so nothing is suppressed any more and `pnpm audit` gates every pull request unaided again.
+
+This is the risk the Consequences section named — an ignored id stays ignored and CI never reminds anyone — caught by the release check rather than by luck.

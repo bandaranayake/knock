@@ -16,6 +16,29 @@ Open questions for the user:
 
 ---
 
+## 2026-12-03 (final): Gate G3 passed, v1.0.0 prepared
+Done:
+- **Gate G3 passed** (user decision, 2026-12-03). **Phase 6 is closed, and with it every phase in §14.**
+- **ADR 0046, approved by the user:** v1.0 ships with an **unsigned** installer. §3's "Unsigned for now" becomes a plain statement rather than a promise to change. The README's Install warning already carries this: what Windows shows, that we do not suggest turning Smart App Control off, and that building from source is the alternative.
+- Version bumped to **1.0.0**: `apps/desktop/src-tauri/Cargo.toml` (the single source `release.yml` reads), `Cargo.lock`, the README's installer name and both issue templates. `cargo fetch --locked` verified.
+- Release notes written at `docs/releases/v1.0.0.md`, which `release.yml` picks up.
+- README brought to v1.0: the "**Beta.** This is v0.3" notice is gone — it was stale by two releases — and the release badge no longer asks for pre-releases.
+- **ADR 0043's ignore was removed.** That ADR asked the lead to check before each release whether the picomatch suppression could go. `pnpm audit` now reports **no known vulnerabilities at all** with the entry removed, so the `auditConfig` block is gone from `pnpm-workspace.yaml` and nothing is suppressed any more. ADR 0043 records it. This is the exact risk its Consequences section named — an ignored id stays ignored and CI never reminds anyone — caught by the release check.
+- **Completeness audit by the lead, for a release after which nothing changes:**
+  - All 15 FRs delivered; §12.1's 12 test rows all covered.
+  - All 13 VERIFY items (V-1 to V-13) answered in ADRs, as Gate G0 required.
+  - 46 ADRs, every one approved by the user; ADR 0032 correctly marked superseded.
+  - No `TODO`, `FIXME`, `todo!` or `XXX` anywhere in `apps/` or `crates/`. The single `unimplemented!()` is inside a `#[cfg(test)]` fake and cannot ship.
+  - Final run: `pnpm check` passes (164 desktop, 30 restore, 44 engine, 144 Vitest), `pnpm test:visual` 229 passed 0 failed, `pnpm art:check` passes, `cargo deny check` all four ok, `pnpm audit` clean, `cargo fetch --locked` ok.
+  - Installer size 2.73 MB against the §6 budget of 25 MB.
+Next:
+- The user merges `develop` into `main`, runs the Release workflow from `main`, reviews the draft and publishes **v1.0.0** by hand.
+- The user tells the v0.9 testers directly, once: they have no in-app way to learn about v1.0, because the **Check for a newer version** link only exists from v1.0 onward.
+Dependencies added: none
+Clarifications: none
+Open questions for the user:
+- Whether to retire the beta-era **setup report** issue template, which the README still links. It exists because ADR 0035 made setup reports the evidence for Gate G2. The lead left it in place: it is a harmless feedback channel, but "send one even if everything went fine" reads oddly for a finished product.
+
 ## 2026-12-03 (later): Phase 6 cut down to one feature
 Done:
 - **ADR 0044, approved by the user:** no auto-updater, no landing page, no case study, no demo recording. SPEC.md changed accordingly: §3 distribution, §7.1 and §13.1 drop `site/`, §13.4's release row (the manual trigger is now permanent), §14's Phase 6 row, and the lead's case-study task.

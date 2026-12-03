@@ -6,7 +6,7 @@
 When a session needs you, its animal knocks. Click it to jump straight there.</p>
 
 <p>
-<a href="https://github.com/bandaranayake/knock/releases"><img src="https://img.shields.io/github/v/release/bandaranayake/knock?include_prereleases&label=beta&color=e0702a" alt="Latest beta release"></a>
+<a href="https://github.com/bandaranayake/knock/releases"><img src="https://img.shields.io/github/v/release/bandaranayake/knock?label=release&color=e0702a" alt="Latest release"></a>
 <img src="https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white" alt="Windows 11">
 <a href="https://docs.claude.com/en/docs/claude-code/overview"><img src="https://img.shields.io/badge/for-Claude%20Code-D97757?logo=claude&logoColor=white" alt="For Claude Code"></a>
 <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/built%20with-Tauri%202-24C8DB?logo=tauri&logoColor=white" alt="Built with Tauri 2"></a>
@@ -23,9 +23,6 @@ When a session needs you, its animal knocks. Click it to jump straight there.</p
 </p>
 
 </div>
-
-> [!NOTE]
-> **Beta.** This is v0.3, a public test version. Expect rough edges, and please [tell us how it went](#feedback).
 
 ## What it does
 
@@ -50,7 +47,7 @@ When a session needs you, its animal knocks. Click it to jump straight there.</p
 
 ## Install
 
-1. Download `Knock_0.9.0_x64-setup.exe` from the [Releases page](https://github.com/bandaranayake/knock/releases).
+1. Download `Knock_1.0.0_x64-setup.exe` from the [Releases page](https://github.com/bandaranayake/knock/releases).
 2. Run it. It installs for your user only, with no administrator rights.
 3. Follow the short setup.
 
