@@ -397,6 +397,7 @@ The adapter MUST read only the allow-listed fields (`session_id`, `cwd`, `hook_e
 | `run_health_check()`                          | Returns the checks and their results in plain language                                  |
 | `play_test_knock()`                           | Runs a simulated knock so the user sees what it looks like                              |
 | `get_diagnostics()`                           | Returns `{ version, text }`: the version for Settings, and the text **Copy diagnostics** copies (§11 rule 8, ADR 0038) |
+| `open_releases_page()`                        | Opens Knock's GitHub releases page in the user's default browser (ADR 0045) |
 
 Names are the initial contract; changing them requires an ADR.
 

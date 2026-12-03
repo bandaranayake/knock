@@ -1,6 +1,6 @@
 # 0045: `open_releases_page()` for the Check for a newer version link
 
-- **Status:** Proposed
+- **Status:** Approved by user on 2026-12-03
 - **Date:** 2026-12-03
 - **Spec sections:** §8.5 (commands), §7.3, §9.7, §11 (rules 7 and 8), §13.2
 - **VERIFY item:** none
