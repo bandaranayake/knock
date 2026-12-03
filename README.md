@@ -68,7 +68,7 @@ If Knock isn't running, Claude Code carries on normally. The hooks fail quickly 
 
 ## Privacy
 
-Knock never reads your conversations, prompts or code. No telemetry, no accounts, no internet. Everything stays on your computer.
+Knock never reads your conversations, prompts or code. No telemetry, no accounts, and no network requests at all: Knock does not even check for its own updates. Everything stays on your computer.
 
 **Copy diagnostics**, in Settings, is the one time Knock gathers anything about your machine, and it only puts it on your clipboard — nothing is sent anywhere. Paste it somewhere first if you want to read it before sharing. It contains:
 

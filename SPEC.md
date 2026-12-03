@@ -63,7 +63,7 @@ Animals are a skin over this status model. Every state MUST also be readable as 
 | Art               | Flat vector (SVG) animals drawn by Claude Code, built from named parts so they can be replaced later without code changes    |
 | Agent messages    | Never shown, never stored, never logged                                                                                      |
 | License           | MIT, public GitHub repository                                                                                                |
-| Distribution      | GitHub Releases with in-app auto-update only                                                                                 |
+| Distribution      | GitHub Releases, downloaded and installed by the user. No auto-updater (ADR 0044)                                            |
 | Installer signing | Unsigned for now                                                                                                             |
 | Team              | Lead (main Claude Code session) plus two subagents: `core-windows` and `ui`. The user tests manually (§16)                   |
 
@@ -132,7 +132,6 @@ Owner: **CW** = `core-windows` agent, **UI** = `ui` agent.
 | Art gallery           | `apps/desktop/ui/gallery/`             | UI    | Every animal in every clip, for review                                                                           |
 | Art                   | `art/`                                 | UI    | SVG parts, rigs, clips                                                                                           |
 | Fixtures              | `fixtures/`                            | CW    | Recorded, sanitized sessions and expected timelines                                                              |
-| Landing page          | `site/`                                | UI    | Static site                                                                                                      |
 | CI and release config | `.github/`                             | CW    | Workflows                                                                                                        |
 | Docs                  | `docs/`, `SPEC.md`, `CLAUDE.md`        | Lead  | Spec, ADRs, progress log                                                                                         |
 
@@ -618,9 +617,9 @@ Every screen uses plain words, explains why, and offers Back. Setup opens by its
 4. Stored data is limited to: session id, project name, cwd hash, event kind, tool name and category, timestamps, PID and process start time, window owner and precision.
 5. Logs go to `%LOCALAPPDATA%\Knock\logs`, rotate daily and keep 7 files. They never contain request bodies, tokens or full paths beyond the project name.
 6. The settings file is edited only as described in §8.2.
-7. No network access except the updater checking GitHub Releases.
+7. No network access. Knock makes no requests of its own (ADR 0044). The **Check for a newer version** link in Settings hands a URL to Windows, which opens the user's browser.
 8. No telemetry. Diagnostics are shared only through a **Copy diagnostics** button that the user triggers.
-9. Updates are verified with Knock's updater key. The private key lives only in GitHub Actions secrets and never in the repository, in prompts or in an agent session.
+9. *(Removed by ADR 0044: there is no updater and no updater key. The number is kept so references to rule 10 stay correct.)*
 10. Dependencies are pinned. `cargo-deny` and `pnpm audit` run in CI.
 
 ## 12. Testing
@@ -688,7 +687,6 @@ knock/
   art/animals/  art/clips/
   fixtures/
   docs/adr/  docs/PROGRESS.md
-  site/
   .github/workflows/
   .claude/agents/
 ```
@@ -719,7 +717,7 @@ knock/
 | Workflow      | Trigger      | Does                                                                                                                                  |
 | ------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `ci.yml`      | Pull request | `pnpm check`, `pnpm art:check`, `cargo-deny`, `pnpm audit`, Windows build, smoke test. `pnpm test:visual` runs locally instead: the lead runs it before merging any UI or art change (ADR 0040) |
-| `release.yml` | Tag `v*` (until Phase 6: a manual run from `main` builds the installer into a draft pre-release, ADR 0036) | Build the NSIS installer, sign the update package with the updater key, upload installer plus `latest.json` to a draft GitHub Release |
+| `release.yml` | Manual run from `main` (ADR 0036, 0044) | Build the NSIS installer, attach it and its SHA-256 plus the notes from `docs/releases/` to a draft pre-release. Nothing is signed; there is no update package (ADR 0044) |
 
 The installer is unsigned. The user publishes each release by hand.
 
@@ -747,7 +745,7 @@ Sizing assumes the user works 15+ hours a week; it is an estimate, not a commitm
 | 3. Animals                        | 2     | Click-through integration (§9.3), performance budgets                                                                                                                                                                                                                             | Pixi renderer, character controller, 4 animals, knock, chips, tooltips, mode toggle, animation-effects handling | Visual tests for every state; user's manual test (FR-3, FR-4, FR-7; ADR 0033). **v0.2**                                                             |
 | 4. Interaction and scale          | 1.5   | Jump (§9.4-9.6), escalation, stall, idle detection, away summary, multiple monitors, FR-15                                                                                                                                                                                        | Den, away card, quiet-hours and pause UI                                                                        | `eight-den` scenario reads correctly. **Gate G2:** people who did not build it complete setup without help, judged by the user from setup reports (ADR 0035). **v0.3 beta** |
 | 5. Hardening                      | 1     | `knock doctor` and health check, restart recovery, ended-versus-failed handling, error handling                                                                                                                                                                                   | Health check screen, polish                                                                                     | User's manual matrix passes (FR-12, FR-13). **v0.9**                                                                                               |
-| 6. Ship                           | 1     | `release.yml`, updater, `latest.json`                                                                                                                                                                                                                                             | Landing page in `site/`, demo recording via `knock sim demo`                                                    | **Gate G3:** two weeks of dogfooding with zero missed Needs-you events; clean install and update on a fresh Windows 11 machine. **v1.0**           |
+| 6. Ship                           | —     | Nothing: `release.yml` is done (ADR 0036) and there is no updater (ADR 0044)                                                                                                                                                                                                      | A **Check for a newer version** link in Settings (ADR 0044)                                                     | **Gate G3:** two weeks of dogfooding with zero missed Needs-you events; clean install and manual upgrade on a fresh Windows 11 machine. **v1.0**   |
 
 **Lead tasks in every phase:**
 
@@ -756,7 +754,6 @@ Sizing assumes the user works 15+ hours a week; it is an estimate, not a commitm
 - Write ADRs for decisions and VERIFY results.
 - Keep `docs/PROGRESS.md` current.
 - Produce manual-test checklists for the user.
-- In Phase 6, draft the case study on building Knock entirely with Claude Code, from `docs/PROGRESS.md` and the ADRs.
 
 **If a gate fails:**
 
