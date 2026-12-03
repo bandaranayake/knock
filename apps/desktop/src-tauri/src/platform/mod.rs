@@ -65,6 +65,12 @@ pub fn windows_name(build: u32) -> &'static str {
     }
 }
 
+/// Knock's releases page, for the **Check for a newer version** link (ADR
+/// 0044, ADR 0045). A constant here, not an argument: `open_releases_page()`
+/// takes none, so no caller can ask Knock to open another address. Knock
+/// never fetches it; the shell starts the user's browser (§11 rule 7).
+pub const RELEASES_URL: &str = "https://github.com/bandaranayake/knock/releases";
+
 /// One display's geometry, for placing the strip (§9.2).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Display {
@@ -129,6 +135,11 @@ pub trait Platform: Send + Sync {
     /// The Windows version for Copy diagnostics (ADR 0038), or `None` when
     /// Windows doesn't say.
     fn windows_version(&self) -> Option<OsVersion>;
+    /// ADR 0045: hands `url` to the shell, which starts the user's default
+    /// browser. Knock opens no socket of its own (§11 rule 7). The only
+    /// `url` any caller passes is [`RELEASES_URL`]. May block, so call it
+    /// off the async workers.
+    fn open_in_browser(&self, url: &str) -> std::io::Result<()>;
 }
 
 /// §9.7 idle time from the system tick count now (`GetTickCount64`) and the
@@ -260,6 +271,11 @@ pub struct FakePlatform {
     pub approved: std::sync::Mutex<Option<Vec<u8>>>,
     /// What `idle_ms` returns.
     pub idle: std::sync::Mutex<Option<u64>>,
+    /// Every `open_in_browser` call's `url`. Recorded, never opened: no test
+    /// starts a browser.
+    pub opened: std::sync::Mutex<Vec<String>>,
+    /// `open_in_browser` fails while set.
+    pub open_fails: std::sync::Mutex<bool>,
 }
 
 /// The fake's own `Run\Knock` value: the installed app (`mainBinaryName`
@@ -345,6 +361,13 @@ impl Platform for FakePlatform {
     }
     fn idle_ms(&self) -> Option<u64> {
         *self.idle.lock().unwrap()
+    }
+    fn open_in_browser(&self, url: &str) -> std::io::Result<()> {
+        self.opened.lock().unwrap().push(url.to_owned());
+        match *self.open_fails.lock().unwrap() {
+            true => Err(std::io::Error::other("no association")),
+            false => Ok(()),
+        }
     }
     fn windows_version(&self) -> Option<OsVersion> {
         Some(OsVersion {
@@ -596,6 +619,28 @@ mod tests {
         assert_eq!(windows_name(0), "Windows 10");
         // Newer than anything known: still 11, and the build says which.
         assert_eq!(windows_name(30_000), "Windows 11");
+    }
+
+    /// ADR 0045: the one address the link can open. A constant, so a test
+    /// can state exactly what it is; `https://`, so the browser never
+    /// follows a plain-text address, and no `file:` or other scheme can
+    /// reach the shell.
+    #[test]
+    fn the_releases_url_is_knocks_own_https_releases_page() {
+        assert_eq!(
+            RELEASES_URL,
+            "https://github.com/bandaranayake/knock/releases"
+        );
+        assert!(RELEASES_URL.starts_with("https://"));
+        assert!(!RELEASES_URL.contains(char::is_whitespace));
+        // The fake records the call and opens nothing.
+        let fake = FakePlatform::default();
+        let p: &dyn Platform = &fake;
+        p.open_in_browser(RELEASES_URL).unwrap();
+        assert_eq!(*fake.opened.lock().unwrap(), [RELEASES_URL]);
+        // A shell that refuses is an error, not a silent success.
+        *fake.open_fails.lock().unwrap() = true;
+        assert!(p.open_in_browser(RELEASES_URL).is_err());
     }
 
     #[test]

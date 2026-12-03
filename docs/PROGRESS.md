@@ -16,6 +16,40 @@ Open questions for the user:
 
 ---
 
+## 2026-12-03 (later): Phase 6 cut down to one feature
+Done:
+- **ADR 0044, approved by the user:** no auto-updater, no landing page, no case study, no demo recording. SPEC.md changed accordingly: §3 distribution, §7.1 and §13.1 drop `site/`, §13.4's release row (the manual trigger is now permanent), §14's Phase 6 row, and the lead's case-study task.
+  - §11 rule 7 becomes **"No network access"**: Knock makes no requests at all, which is a stronger claim than before and is now in the README. Rule 9 (the updater key) is retired, with its number kept so the many references to rule 10 stay correct.
+  - The v0.9.0 release notes no longer promise auto-update. v0.9.0 was still unpublished, so nothing had to be corrected after the fact.
+- **ADR 0045, approved by the user:** `open_releases_page()` replaces the updater with a **Check for a newer version** link in Settings. A plain web link was not an option: a Tauri webview would navigate the Settings window instead of opening a browser. SPEC.md §8.5 and §9.7 amended.
+- Brief 6.1 (`core-windows`, 7e14fe8): the platform method and the command. The agent's session ended before it could run `pnpm check` or report, so the lead verified the work instead of restarting it — 162 desktop tests pass, and the diff was reviewed in full.
+  - The URL is a constant in the platform layer and the command takes no argument, so no caller can name another address. COM is initialized on the worker thread and only uninitialized by the thread that did it. The `windows` crate gains the `Win32_System_Com` **feature** — not a new dependency (§13.2) — which reverses a consequence of ADR 0013; that ADR now carries a note saying so.
+  - `acl.rs` was tightened by the agent: the strip must not be granted this command.
+- Fresh review of 7e14fe8 (ADR 0029): §11 rule 7, §13.2, the COM handling and the ACL agreement all check out. Five findings; the lead verified each:
+  - **(1) `CoUninitialize` immediately after `ShellExecuteW` can drop an asynchronous activation and still report success.** Real. Where `https` is handled by a packaged browser — Edge on a default Windows 11, i.e. most users — the browser never opens while Settings says it worked. The lead checked this machine: its handler is Firefox via a classic `shell\open\command`, so **this would never show up in the user's own testing**. Sent back as brief 6.1a.
+  - **(2) The call can block forever on shell UI**, with no owner window and no "no UI" flag, leaving Settings pending indefinitely — the very case the failure message exists for. Sent back.
+  - **(3) The `SE_ERR_*` comment is wrong** for codes 26-32, so the most likely real failure (`SE_ERR_NOASSOC`, no browser associated) logs as `Uncategorized`. Sent back.
+  - (4) §9.7 had no row for the new platform service. Added by the lead.
+  - (5) `docs/PROGRESS.md` and ADR 0013 were out of date. Done here.
+- Brief 6.1a done (f3a7882): all three findings fixed. `ShellExecuteExW` with `SEE_MASK_NOASYNC` so tearing down the apartment cannot drop an activation a packaged browser completes out of process; `SEE_MASK_FLAG_NO_UI` so a machine with no `https` association returns a code instead of a modal dialog that would leave Settings pending forever; and each shell-specific `SE_ERR_*` code mapped to a kind that means something.
+- Brief 6.2 done (156f1e9): the **Check for a newer version** link in Settings, beside the version. The UI invokes the command by a plain literal so `acl.rs` can see it, supplies no URL, and never fails silently.
+  - Accepted deviation from the brief: when the browser cannot be opened, the core's message shows the address as plain, unclickable text ("The releases page is at github.com/bandaranayake/knock/releases"). The brief said not to display a URL; the lead kept it, because it is the one useful thing to say when opening fails and it is the core's own constant.
+  - Both agents were stopped by the user mid-flight. Both had finished their code, so the lead verified and committed the work rather than restarting it.
+- Dependency advisories (8944a2a): the user updated `url`, `form_urlencoded` and `pin-project-lite`. `cargo deny` still failed on **RUSTSEC-2026-0594** in `cookie`, which arrives through Tauri itself. It affects only applications that `fork()` and then add private cookies, so it cannot reach Knock (Windows-only, no cookies anywhere in its code), but `cookie` 0.18.3 fixes it, so the lead took the update rather than writing an exemption. `cargo deny check`: advisories, bans, licenses and sources all ok.
+- Brief 6.3 done (78afb7b): **19 overlay baselines had drifted again**, two weeks after the last time, from another Edge update. The overlay and `art/` are untouched on this branch, so it was not Knock's doing.
+  - `ui` confirmed each of the 19 before anything was regenerated, per ADR 0040: no image changed size, and every diff was speckle on outlines, badge rings, chip corner radii and glyph edges, with no changed text, layout, pose, badge or chip. Each was then run twice more to catch instability; none flaked.
+  - The drift is concentrated on circular strokes rather than glyphs, which is what a rasterizer change to curve anti-aliasing looks like. The spread was 11 to 118 pixels, not the uniform ~19 the lead first reported; `icons` is the outlier because it holds 72 separate renders.
+  - This is the second drift in a fortnight. It is the cost ADR 0040 accepted, and the reason the visual tests are not a CI gate.
+- **Lead's full run:** `pnpm check` passes (164 desktop, 30 restore, 44 engine, 144 Vitest), `pnpm test:visual` 229 passed 0 failed, `pnpm art:check` passes, `cargo deny check` all ok.
+Next:
+- Merge `phase-6/update-link` into `develop`.
+- The user publishes v0.9.0 whenever convenient; it is built, tested and independent of this work.
+- Then **Gate G3**: two weeks of dogfooding with zero missed Needs-you events, and a clean install on a fresh Windows 11 machine. Then v1.0.
+Dependencies added: none (the `windows` crate gained a feature, not a dependency)
+Clarifications: none
+Open questions for the user:
+- Before a public v1.0: whether an **unsigned** installer is still acceptable once the audience is strangers rather than invited testers, and whether the picomatch advisory (ADR 0043) has a fix by then.
+
 ## 2026-12-03: Phase 5 closed, v0.9.0 ready to publish
 Done:
 - **The user passed the whole §12.2 release matrix, tests 1 to 6**, against a real 0.9.0 build: fresh install and setup; terminals and jumping; 100/150/200% scaling; taskbar auto-hide and one and two monitors; Do Not Disturb and animation effects; upgrade and uninstall.

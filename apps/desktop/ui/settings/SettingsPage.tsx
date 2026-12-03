@@ -28,6 +28,13 @@ import {
 	quietHoursPatch,
 	selectedMonitor,
 } from "./flow";
+import {
+	LINK,
+	OPENING,
+	type OpenState,
+	openReleases,
+	UPDATE_HELP,
+} from "./releases";
 import { Backup, type Update } from "./Setup";
 
 interface Props {
@@ -524,6 +531,8 @@ function Report() {
 	const [info, setInfo] = useState<Diag | null>(null);
 	const [copy, setCopy] = useState<CopyState>({ kind: "idle" });
 	const [copying, setCopying] = useState(false);
+	const [opened, setOpened] = useState<OpenState>({ kind: "idle" });
+	const [opening, setOpening] = useState(false);
 
 	useEffect(() => {
 		void invoke<unknown>("get_diagnostics").then(
@@ -545,11 +554,35 @@ function Report() {
 		setCopying(false);
 	}
 
+	// ADR 0044: there is no auto-updater, so this link is how a user learns of a new
+	// version. The core opens its own address; the UI passes and shows no URL.
+	async function openReleasesPage() {
+		setOpening(true);
+		setOpened(await openReleases(() => invoke<unknown>("open_releases_page")));
+		setOpening(false);
+	}
+
 	const version = versionLabel(info);
 	return (
 		<div className="report">
 			<h3>Report a problem</h3>
-			{version && <p className="version">{version}</p>}
+			<div className="update">
+				{version && <p className="version">{version}</p>}
+				<button
+					type="button"
+					className="link"
+					disabled={opening}
+					onClick={() => void openReleasesPage()}
+				>
+					{opening ? OPENING : LINK}
+				</button>
+			</div>
+			<p className="help">{UPDATE_HELP}</p>
+			{opened.kind === "failed" && (
+				<p className="error update-error" role="alert">
+					{opened.message}
+				</p>
+			)}
 			<p className="help">
 				Copy diagnostics puts Knock's version, your Windows version, the results
 				above, your Knock settings, and how many sessions and displays you have

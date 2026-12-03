@@ -235,7 +235,24 @@ for (const theme of THEMES) {
 		await expect(report(page).locator(".version")).toHaveText(
 			"Knock 0.3.0-beta.1",
 		);
+		// The Check for a newer version link sits beside it (ADR 0044, ADR 0045).
+		await expect(
+			report(page).getByRole("button", { name: "Check for a newer version" }),
+		).toBeVisible();
 		await shotOf(page, `settings-report-${theme}`, ".report");
+	});
+
+	// ADR 0045: a browser that won't start is said in plain words, never silence.
+	test(`settings: the releases page wouldn't open, ${theme}`, async ({
+		page,
+	}) => {
+		await open(page, "installed=1&releases=fail", theme);
+		await expect(page.locator(".checks li")).toHaveCount(3);
+		await click(page, "Check for a newer version");
+		await expect(report(page).getByRole("alert")).toContainText(
+			"Knock couldn't open your browser.",
+		);
+		await shotOf(page, `settings-report-update-failed-${theme}`, ".report");
 	});
 
 	test(`settings: copied confirmation, ${theme}`, async ({ page }) => {
@@ -599,6 +616,53 @@ test("Settings: Copy diagnostics copies the core's text, exactly as the core wro
 	await button.focus();
 	await page.keyboard.press("Enter");
 	expect(await copied(page)).toEqual([diag.text, diag.text]);
+});
+
+test("Settings: Check for a newer version asks the core to open the page, by keyboard too", async ({
+	page,
+}) => {
+	await open(page, "installed=1");
+	const link = page.getByRole("button", { name: "Check for a newer version" });
+	// Beside the version, in the Report a problem block (ADR 0038, ADR 0044).
+	await expect(report(page).locator(".update")).toContainText([
+		"Knock 0.3.0-beta.1",
+	]);
+	await expect(
+		page.getByText(
+			"Knock doesn't update itself. Check for a newer version opens Knock's releases page in your browser, so you can see whether a newer one is out.",
+		),
+	).toBeVisible();
+	// Nothing to click straight through to a web page: no link the UI could navigate.
+	await expect(report(page).locator("a")).toHaveCount(0);
+
+	await link.click();
+	const open_calls = (await calls(page)).filter(
+		([c]) => c === "open_releases_page",
+	);
+	// No argument: the address is the core's constant.
+	expect(open_calls).toEqual([["open_releases_page", {}]]);
+	await expect(report(page).getByRole("alert")).toHaveCount(0);
+
+	await link.focus();
+	await page.keyboard.press("Enter");
+	expect(
+		(await calls(page)).filter(([c]) => c === "open_releases_page"),
+	).toHaveLength(2);
+});
+
+test("Settings: a browser that won't open is explained, and the link still works", async ({
+	page,
+}) => {
+	await open(page, "installed=1&releases=fail");
+	await click(page, "Check for a newer version");
+	await expect(report(page).getByRole("alert")).toHaveText(
+		"Knock couldn't open your browser. The releases page is at github.com/bandaranayake/knock/releases.",
+	);
+	// Still a button, not a dead end: pressing it again tries again.
+	await click(page, "Check for a newer version");
+	expect(
+		(await calls(page)).filter(([c]) => c === "open_releases_page"),
+	).toHaveLength(2);
 });
 
 test("Settings: no version line and no placeholder when diagnostics fail", async ({
