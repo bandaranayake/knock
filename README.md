@@ -86,7 +86,6 @@ It never contains your project names, your folder paths, your user name, or anyt
 
 ## Feedback
 
-- **[Send a setup report](https://github.com/bandaranayake/knock/issues/new?template=setup-report.yml)**, even if everything went fine.
 - **[Report a bug](https://github.com/bandaranayake/knock/issues/new?template=bug-report.yml)**.
 
 ## Build from source

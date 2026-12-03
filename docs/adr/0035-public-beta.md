@@ -27,3 +27,8 @@
 ## Evidence
 
 none
+
+## Update, 2026-12-03
+
+The **Setup report** issue form was removed at v1.0 (user). It existed to give Gate G2 its evidence, and G2 passed on 2026-11-17. "Send one even if everything went fine" reads oddly for a finished product, so **Bug report** is now the only issue form. Nothing else from this ADR changes.
+

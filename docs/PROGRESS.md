@@ -36,8 +36,9 @@ Next:
 - The user tells the v0.9 testers directly, once: they have no in-app way to learn about v1.0, because the **Check for a newer version** link only exists from v1.0 onward.
 Dependencies added: none
 Clarifications: none
+- The **Setup report** issue form was removed (user, 2026-12-03), with its README link. It existed to give Gate G2 its evidence, and G2 passed on 2026-11-17. ADR 0035, which created it, records the retirement. **Bug report** is now the only issue form.
 Open questions for the user:
-- Whether to retire the beta-era **setup report** issue template, which the README still links. It exists because ADR 0035 made setup reports the evidence for Gate G2. The lead left it in place: it is a harmless feedback channel, but "send one even if everything went fine" reads oddly for a finished product.
+- `.github/ISSUE_TEMPLATE/config.yml` sets `blank_issues_enabled: false`. With Setup report gone, **Bug report** is the only way to open an issue, so someone with a question or a suggestion has to file it as a bug. Turning blank issues on would give them somewhere to go. The lead changed nothing, because it was not asked for.
 
 ## 2026-12-03 (later): Phase 6 cut down to one feature
 Done:
