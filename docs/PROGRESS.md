@@ -41,8 +41,11 @@ Done:
   - The drift is concentrated on circular strokes rather than glyphs, which is what a rasterizer change to curve anti-aliasing looks like. The spread was 11 to 118 pixels, not the uniform ~19 the lead first reported; `icons` is the outlier because it holds 72 separate renders.
   - This is the second drift in a fortnight. It is the cost ADR 0040 accepted, and the reason the visual tests are not a CI gate.
 - **Lead's full run:** `pnpm check` passes (164 desktop, 30 restore, 44 engine, 144 Vitest), `pnpm test:visual` 229 passed 0 failed, `pnpm art:check` passes, `cargo deny check` all ok.
+- **The user published v0.9.0** (2026-12-03). The tag points at `100a2fa` on `main`, which holds the build the §12.2 matrix passed: the update link and its §8.5 row are on `develop` only, so the released code and the released spec agree with each other.
+- Checked for ADR 0043: picomatch is still 4.0.7, so the advisory still has no published fix and the ignore entry stays.
 Next:
-- Merge `phase-6/update-link` into `develop`.
+- **Gate G3.** The lead's advice, for the user to decide: bump to **1.0.0 now**, build that, install it and dogfood **that exact binary** for the two weeks, then publish the same commit. Testing one build and shipping another is what went wrong on 2026-12-03 with the Copy diagnostics button.
+- Still open for the user before v1.0: whether an **unsigned** installer is acceptable once the audience is strangers rather than invited testers.
 - The user publishes v0.9.0 whenever convenient; it is built, tested and independent of this work.
 - Then **Gate G3**: two weeks of dogfooding with zero missed Needs-you events, and a clean install on a fresh Windows 11 machine. Then v1.0.
 Dependencies added: none (the `windows` crate gained a feature, not a dependency)
