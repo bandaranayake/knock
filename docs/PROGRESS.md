@@ -16,6 +16,23 @@ Open questions for the user:
 
 ---
 
+## 2026-12-03: Phase 5 closed, v0.9.0 ready to publish
+Done:
+- **The user passed the whole §12.2 release matrix, tests 1 to 6**, against a real 0.9.0 build: fresh install and setup; terminals and jumping; 100/150/200% scaling; taskbar auto-hide and one and two monitors; Do Not Disturb and animation effects; upgrade and uninstall.
+- **Phase 5's exit criterion is met** (§14: "User's manual matrix passes (FR-12, FR-13). v0.9"), and §12.4 item 6 is met for every user-visible Phase 5 change. **The user declared Phase 5 closed on 2026-12-03.**
+- First run of test 1 failed at steps 3 and 4: no version line, and Copy diagnostics said "Knock couldn't gather the details just now". Diagnosed by the lead, and it was not a bug:
+  - The running app reported `0.3.0-beta.1` from `GET /v1/health`, yet its log showed "sessions restored", a Phase 5 feature. The installed binary at `%LOCALAPPDATA%\Knock\knock-desktop.exe` was dated 2026-11-18 00:53, and no `Knock_0.9.0_x64-setup.exe` had ever been built.
+  - That build came from the window after the Copy diagnostics **UI** merged (df2a99a, in fee183d) but before the **core** command and its ACL fix merged (a838270, in b013043). The button existed with nothing behind it, which is exactly those two symptoms.
+  - The lead built 0.9.0 (2.73 MB, well under the §6 25 MB budget) and the user retested: both steps passed.
+  - Lesson worth keeping: a release build must be made from the commit being released. The three evidence sources that settled it in minutes were `/v1/health`'s version, the app's own log, and the binary's timestamp.
+Next:
+- The user runs the Release workflow from `main` (manual, `workflow_dispatch`), reviews the draft pre-release and publishes it by hand (§13.4, ADR 0036). Testers must be told the installer is unsigned and asked about Smart App Control (§13.5), and that there is no auto-update yet (ADR 0042).
+- Then **Phase 6 (ship)**: the `v*` tag trigger for `release.yml`, the updater and its key (§11 rule 9), `latest.json`, the landing page in `site/`, the demo recording via `knock sim demo`, and the lead's case study. Ends at **Gate G3**: two weeks of dogfooding with zero missed Needs-you events, and a clean install and update on a fresh Windows 11 machine. **v1.0**
+Dependencies added: none
+Clarifications: none
+Open questions for the user:
+- none
+
 ## 2026-11-17: Phase 5 (hardening) started
 Done:
 - **Gate G2 passed** (user decision, 2026-11-17). Phase 4 is closed.
